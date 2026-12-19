@@ -1,6 +1,5 @@
 import { useState } from 'react'
-
-const URL_FORMSPREE = 'https://formspree.io/f/xljjorlq'
+import emailjs from '@emailjs/browser'
 
 function Contacto() {
   const [nombre, setNombre] = useState('')
@@ -10,24 +9,30 @@ function Contacto() {
 
   async function enviar(evento) {
     evento.preventDefault()
+
+    const { VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, VITE_EMAILJS_PUBLIC_KEY } =
+      import.meta.env
+
+    if (!VITE_EMAILJS_SERVICE_ID || !VITE_EMAILJS_TEMPLATE_ID || !VITE_EMAILJS_PUBLIC_KEY) {
+      setEstado('config-error')
+      return
+    }
+
     setEstado('enviando')
 
     try {
-      const respuesta = await fetch(URL_FORMSPREE, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ nombre, email, mensaje }),
-      })
-
-      if (respuesta.ok) {
-        setEstado('ok')
-        setNombre('')
-        setEmail('')
-        setMensaje('')
-      } else {
-        setEstado('error')
-      }
-    } catch {
+      await emailjs.send(
+        VITE_EMAILJS_SERVICE_ID,
+        VITE_EMAILJS_TEMPLATE_ID,
+        { name: nombre, email, message: mensaje },
+        { publicKey: VITE_EMAILJS_PUBLIC_KEY },
+      )
+      setEstado('ok')
+      setNombre('')
+      setEmail('')
+      setMensaje('')
+    } catch (error) {
+      console.error('Error al enviar el mensaje con EmailJS:', error)
       setEstado('error')
     }
   }
@@ -66,6 +71,9 @@ function Contacto() {
           </button>
 
           {estado === 'ok' && <p className="aviso">¡Mensaje enviado! Gracias 😊</p>}
+          {estado === 'config-error' && (
+            <p className="aviso error">Falta configurar EmailJS. Revisá las variables de entorno.</p>
+          )}
           {estado === 'error' && (
             <p className="aviso error">No se pudo enviar. Probá de nuevo.</p>
           )}
